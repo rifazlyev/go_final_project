@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/rifazlyev/go_final_project/pkg/db"
 )
 
 func main() {
@@ -17,6 +18,15 @@ func main() {
 
 	if p, err := strconv.Atoi(port); err != nil || p < 1 || p > 65535 {
 		log.Fatalf("invalid port:%s", port)
+	}
+
+	dbFilePath := os.Getenv("TODO_DBFILE")
+	if dbFilePath == "" {
+		dbFilePath = "scheduler.db"
+	}
+
+	if err := db.Init(dbFilePath); err != nil {
+		log.Fatal(err.Error())
 	}
 
 	router := chi.NewRouter()
