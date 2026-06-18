@@ -2,12 +2,13 @@ package api
 
 import (
 	"errors"
+	"net/http"
 	"strconv"
 	"strings"
 	"time"
 )
 
-const dateFormat = "20060102"
+const DateFormat = "20060102"
 
 var (
 	errEmptyRepeat     = errors.New("empty repeat rule")
@@ -21,7 +22,7 @@ func NextDate(now time.Time, dstart string, repeat string) (string, error) {
 		return "", errEmptyRepeat
 	}
 
-	timeStart, err := time.Parse(dateFormat, dstart)
+	timeStart, err := time.Parse(DateFormat, dstart)
 
 	if err != nil {
 		return "", err
@@ -62,9 +63,28 @@ func NextDate(now time.Time, dstart string, repeat string) (string, error) {
 		return "", errIncorrectRepeat
 	}
 
-	return timeStart.Format(dateFormat), nil
+	return timeStart.Format(DateFormat), nil
 }
 
 func afterNow(date time.Time, now time.Time) bool {
 	return date.After(now)
+}
+
+func NextDayHandler(w http.ResponseWriter, r *http.Request) {
+	now := r.FormValue("now")
+
+	nowDate, err := time.Parse(DateFormat, now)
+	if err != nil {
+		nowDate = time.Now()
+	}
+	dstart := r.FormValue("date")
+	repeat := r.FormValue("repeat")
+	res, err := NextDate(nowDate, dstart, repeat)
+
+	if err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		w.Write([]byte(err.Error()))
+		return
+	}
+	w.Write([]byte(res))
 }

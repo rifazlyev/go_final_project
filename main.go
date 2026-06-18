@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/rifazlyev/go_final_project/pkg/api"
 	"github.com/rifazlyev/go_final_project/pkg/db"
 )
 
@@ -30,6 +31,7 @@ func main() {
 	}
 
 	router := chi.NewRouter()
+	router.HandleFunc("/api/nextdate", api.NextDayHandler)
 	router.Mount("/", http.FileServer(http.Dir("web")))
 
 	if err := http.ListenAndServe(":"+port, router); err != nil {
