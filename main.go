@@ -31,7 +31,9 @@ func main() {
 	}
 
 	router := chi.NewRouter()
-	router.HandleFunc("/api/nextdate", api.NextDayHandler)
+	router.Get("/api/nextdate", api.NextDayHandler)
+	router.Get("/api/tasks", api.GetTaskHandler)
+	router.Post("/api/task", api.AddTaskHandler)
 	router.Mount("/", http.FileServer(http.Dir("web")))
 
 	if err := http.ListenAndServe(":"+port, router); err != nil {

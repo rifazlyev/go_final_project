@@ -2,10 +2,11 @@ package api
 
 import (
 	"errors"
-	"net/http"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/rifazlyev/go_final_project/pkg/db"
 )
 
 const DateFormat = "20060102"
@@ -34,7 +35,7 @@ func NextDate(now time.Time, dstart string, repeat string) (string, error) {
 	case "y":
 		for {
 			timeStart = timeStart.AddDate(1, 0, 0)
-			if afterNow(timeStart, now) {
+			if timeStart.After(now) {
 				break
 			}
 		}
@@ -54,7 +55,7 @@ func NextDate(now time.Time, dstart string, repeat string) (string, error) {
 
 		for {
 			timeStart = timeStart.AddDate(0, 0, interval)
-			if afterNow(timeStart, now) {
+			if timeStart.After(now) {
 				break
 			}
 		}
@@ -66,25 +67,35 @@ func NextDate(now time.Time, dstart string, repeat string) (string, error) {
 	return timeStart.Format(DateFormat), nil
 }
 
-func afterNow(date time.Time, now time.Time) bool {
-	return date.After(now)
-}
+func CheckDate(task *db.Task) error {
+	n := time.Now()
+	now := time.Date(n.Year(), n.Month(), n.Day(), 0, 0, 0, 0, n.Location())
+	var t time.Time
+	var err error
+	var next string
 
-func NextDayHandler(w http.ResponseWriter, r *http.Request) {
-	now := r.FormValue("now")
-
-	nowDate, err := time.Parse(DateFormat, now)
-	if err != nil {
-		nowDate = time.Now()
+	switch task.Date {
+	case "":
+		task.Date = now.Format(DateFormat)
+	default:
+		t, err = time.Parse(DateFormat, task.Date)
+		if err != nil {
+			return errors.New(IncorrectDate)
+		}
 	}
-	dstart := r.FormValue("date")
-	repeat := r.FormValue("repeat")
-	res, err := NextDate(nowDate, dstart, repeat)
 
-	if err != nil {
-		w.WriteHeader(http.StatusBadRequest)
-		w.Write([]byte(err.Error()))
-		return
+	if task.Repeat != "" {
+		if next, err = NextDate(now, task.Date, task.Repeat); err != nil {
+			return err
+		}
 	}
-	w.Write([]byte(res))
+
+	if now.After(t) {
+		if task.Repeat == "" {
+			task.Date = now.Format(DateFormat)
+		} else {
+			task.Date = next
+		}
+	}
+	return nil
 }
