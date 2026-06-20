@@ -1,7 +1,6 @@
 package api
 
 import (
-	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
@@ -14,9 +13,12 @@ import (
 const (
 	ContentType     = "Content-Type"
 	ApplicationJson = "application/json; charset=UTF-8"
-	NoTitleError    = "title is required"
-	IncorrectDate   = "date format must be in format 'YYYYMMDD'"
-	TaskIdErr       = "task id not specified"
+)
+
+var (
+	NoTitleError  = errors.New("title is required")
+	IncorrectDate = errors.New("date format must be in format 'YYYYMMDD'")
+	TaskIdErr     = errors.New("task id not specified")
 )
 
 type TaskList struct {
@@ -25,7 +27,6 @@ type TaskList struct {
 
 func NextDayHandler(w http.ResponseWriter, r *http.Request) {
 	now := r.FormValue("now")
-
 	nowDate, err := time.Parse(DateFormat, now)
 	if err != nil {
 		nowDate = time.Now()
@@ -44,18 +45,8 @@ func NextDayHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func AddTaskHandler(w http.ResponseWriter, r *http.Request) {
-	var task db.Task
-	if err := json.NewDecoder(r.Body).Decode(&task); err != nil {
-		SendError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-
-	if task.Title == "" {
-		SendError(w, http.StatusBadRequest, NoTitleError)
-		return
-	}
-
-	if err := CheckDate(&task); err != nil {
+	task, err := getTaskFromResponse(r)
+	if err != nil {
 		SendError(w, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -109,53 +100,85 @@ func GetTasksHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func GetTaskHandler(w http.ResponseWriter, r *http.Request) {
-	data := r.FormValue("id")
-	id, err := strconv.Atoi(data)
+	id, err := GetIdFromQuery(r)
 	if err != nil {
-		SendError(w, http.StatusBadRequest, TaskIdErr)
+		SendError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
 	task, err := db.GetTask(id)
 	if err != nil {
-		code := http.StatusInternalServerError
-		if errors.Is(err, db.TaskNotFoundErr) {
-			code = http.StatusNotFound
-		}
-		SendError(w, code, err.Error())
+		HandleDbError(w, err)
 		return
 	}
-
 	WriteJson(w, http.StatusOK, task)
 }
 
+func DoneTaskHandler(w http.ResponseWriter, r *http.Request) {
+	id, err := GetIdFromQuery(r)
+	if err != nil {
+		SendError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	task, err := db.GetTask(id)
+	if err != nil {
+		HandleDbError(w, err)
+		return
+	}
+
+	if task.Repeat == "" {
+		if err = db.DeleteTask(id); err != nil {
+			HandleDbError(w, err)
+			return
+		}
+
+		SendEmptyResponse(w)
+		return
+	}
+
+	nextDate, err := NextDate(time.Now(), task.Date, task.Repeat)
+	if err != nil {
+		SendError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	err = db.UpdateDateTask(nextDate, task.Id)
+	if err != nil {
+		HandleDbError(w, err)
+		return
+	}
+
+	SendEmptyResponse(w)
+}
+
 func UpdateTaskHandler(w http.ResponseWriter, r *http.Request) {
-	var task db.Task
-	if err := json.NewDecoder(r.Body).Decode(&task); err != nil {
+	task, err := getTaskFromResponse(r)
+	if err != nil {
+		SendError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	err = db.UpdateTask(&task)
+	if err != nil {
+		HandleDbError(w, err)
+		return
+	}
+
+	SendEmptyResponse(w)
+}
+
+func DeleteTaskHandler(w http.ResponseWriter, r *http.Request) {
+	id, err := GetIdFromQuery(r)
+	if err != nil {
 		SendError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
-	if task.Title == "" {
-		SendError(w, http.StatusBadRequest, NoTitleError)
-		return
-	}
-
-	if err := CheckDate(&task); err != nil {
-		SendError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-
-	err := db.UpdateTask(&task)
+	err = db.DeleteTask(id)
 
 	if err != nil {
-		code := http.StatusInternalServerError
-		if errors.Is(err, db.TaskNotFoundErr) {
-			code = http.StatusNotFound
-		}
-		SendError(w, code, err.Error())
+		HandleDbError(w, err)
 		return
 	}
-	var responseDate = map[string]string{}
-	WriteJson(w, http.StatusOK, responseDate)
+
+	SendEmptyResponse(w)
 }

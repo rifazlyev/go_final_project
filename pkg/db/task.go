@@ -125,17 +125,46 @@ func UpdateTask(task *Task) error {
 		sql.Named("id", task.Id),
 	)
 
-	if err != nil {
-		return err
+	if err == nil {
+		err = rowsAffectedError(result)
 	}
 
-	affectedRow, err := result.RowsAffected()
-	if err != nil {
-		return err
+	return err
+}
+
+func UpdateDateTask(nextDate string, id string) error {
+	query := `UPDATE scheduler SET date = :nextDate WHERE id = :id`
+
+	result, err := DB.Exec(query,
+		sql.Named("nextDate", nextDate),
+		sql.Named("id", id),
+	)
+
+	if err == nil {
+		err = rowsAffectedError(result)
 	}
+
+	return err
+}
+
+func DeleteTask(id int) error {
+	query := `DELETE FROM scheduler WHERE id = :id`
+
+	result, err := DB.Exec(query, sql.Named("id", id))
+
+	if err == nil {
+		err = rowsAffectedError(result)
+	}
+
+	return err
+}
+
+func rowsAffectedError(result sql.Result) error {
+	affectedRow, err := result.RowsAffected()
 
 	if affectedRow == 0 {
-		return TaskNotFoundErr
+		err = TaskNotFoundErr
 	}
-	return nil
+
+	return err
 }

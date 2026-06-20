@@ -36,6 +36,8 @@ func main() {
 	router.Get("/api/task", api.GetTaskHandler)
 	router.Post("/api/task", api.AddTaskHandler)
 	router.Put("/api/task", api.UpdateTaskHandler)
+	router.Post("/api/task/done", api.DoneTaskHandler)
+	router.Delete("/api/task", api.DeleteTaskHandler)
 	router.Mount("/", http.FileServer(http.Dir("web")))
 
 	if err := http.ListenAndServe(":"+port, router); err != nil {

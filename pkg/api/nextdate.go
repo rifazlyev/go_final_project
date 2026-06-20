@@ -77,10 +77,11 @@ func CheckDate(task *db.Task) error {
 	switch task.Date {
 	case "":
 		task.Date = now.Format(DateFormat)
+		t = now
 	default:
 		t, err = time.Parse(DateFormat, task.Date)
 		if err != nil {
-			return errors.New(IncorrectDate)
+			return IncorrectDate
 		}
 	}
 
