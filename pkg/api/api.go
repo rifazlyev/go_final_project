@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 	"strconv"
@@ -15,6 +16,7 @@ const (
 	ApplicationJson = "application/json; charset=UTF-8"
 	NoTitleError    = "title is required"
 	IncorrectDate   = "date format must be in format 'YYYYMMDD'"
+	TaskIdErr       = "task id not specified"
 )
 
 type TaskList struct {
@@ -67,7 +69,7 @@ func AddTaskHandler(w http.ResponseWriter, r *http.Request) {
 	WriteJson(w, http.StatusCreated, responseDate)
 }
 
-func GetTaskHandler(w http.ResponseWriter, r *http.Request) {
+func GetTasksHandler(w http.ResponseWriter, r *http.Request) {
 	limit := 50
 	var tasks []db.Task
 	query := r.FormValue("search")
@@ -104,4 +106,56 @@ func GetTaskHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	res := TaskList{Tasks: tasks}
 	WriteJson(w, http.StatusOK, res)
+}
+
+func GetTaskHandler(w http.ResponseWriter, r *http.Request) {
+	data := r.FormValue("id")
+	id, err := strconv.Atoi(data)
+	if err != nil {
+		SendError(w, http.StatusBadRequest, TaskIdErr)
+		return
+	}
+
+	task, err := db.GetTask(id)
+	if err != nil {
+		code := http.StatusInternalServerError
+		if errors.Is(err, db.TaskNotFoundErr) {
+			code = http.StatusNotFound
+		}
+		SendError(w, code, err.Error())
+		return
+	}
+
+	WriteJson(w, http.StatusOK, task)
+}
+
+func UpdateTaskHandler(w http.ResponseWriter, r *http.Request) {
+	var task db.Task
+	if err := json.NewDecoder(r.Body).Decode(&task); err != nil {
+		SendError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	if task.Title == "" {
+		SendError(w, http.StatusBadRequest, NoTitleError)
+		return
+	}
+
+	if err := CheckDate(&task); err != nil {
+		SendError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	err := db.UpdateTask(&task)
+
+	if err != nil {
+		code := http.StatusInternalServerError
+		if errors.Is(err, db.TaskNotFoundErr) {
+			code = http.StatusNotFound
+		}
+		SendError(w, code, err.Error())
+		return
+	}
+	var responseDate = map[string]string{}
+	WriteJson(w, http.StatusOK, responseDate)
 }

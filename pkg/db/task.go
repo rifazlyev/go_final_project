@@ -2,7 +2,10 @@ package db
 
 import (
 	"database/sql"
+	"errors"
 )
+
+var TaskNotFoundErr = errors.New("task not found")
 
 type Task struct {
 	Id      string `json:"id"`
@@ -97,4 +100,42 @@ func getTasksFromDB(rows *sql.Rows, limit int) ([]Task, error) {
 		tasks = append(tasks, t)
 	}
 	return tasks, nil
+}
+
+func GetTask(id int) (Task, error) {
+	var task Task
+	query := `SELECT * FROM scheduler WHERE id = :id`
+	res := DB.QueryRow(query, sql.Named("id", id))
+	err := res.Scan(&task.Id, &task.Date, &task.Title, &task.Comment, &task.Repeat)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = TaskNotFoundErr
+	}
+
+	return task, err
+}
+
+func UpdateTask(task *Task) error {
+	query := `UPDATE scheduler SET date = :date, title = :title, comment = :comment, repeat = :repeat WHERE id = :id`
+
+	result, err := DB.Exec(query,
+		sql.Named("date", task.Date),
+		sql.Named("title", task.Title),
+		sql.Named("comment", task.Comment),
+		sql.Named("repeat", task.Repeat),
+		sql.Named("id", task.Id),
+	)
+
+	if err != nil {
+		return err
+	}
+
+	affectedRow, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+
+	if affectedRow == 0 {
+		return TaskNotFoundErr
+	}
+	return nil
 }
