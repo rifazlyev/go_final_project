@@ -81,7 +81,7 @@ func CheckDate(task *db.Task) error {
 	default:
 		t, err = time.Parse(DateFormat, task.Date)
 		if err != nil {
-			return IncorrectDate
+			return ErrIncorrectDate
 		}
 	}
 

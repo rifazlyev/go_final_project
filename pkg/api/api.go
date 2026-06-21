@@ -16,9 +16,9 @@ const (
 )
 
 var (
-	NoTitleError  = errors.New("title is required")
-	IncorrectDate = errors.New("date format must be in format 'YYYYMMDD'")
-	TaskIdErr     = errors.New("task id not specified")
+	ErrNoTitle       = errors.New("title is required")
+	ErrIncorrectDate = errors.New("date format must be in format 'YYYYMMDD'")
+	ErrTaskID        = errors.New("task id not specified")
 )
 
 type TaskList struct {
@@ -61,40 +61,28 @@ func AddTaskHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func GetTasksHandler(w http.ResponseWriter, r *http.Request) {
-	limit := 50
+	const limit = 50
+	search := r.FormValue("search")
+
 	var tasks []db.Task
-	query := r.FormValue("search")
-	var isDate bool
+	var err error
 
-	date, err := time.Parse("02.01.2006", query)
-	if err == nil {
-		isDate = true
-		query = date.Format(DateFormat)
-	}
-
-	switch isDate {
-	case true:
-		tasks, err = db.SearchTaskByDate(query, limit)
-		if err != nil {
-			SendError(w, http.StatusInternalServerError, err.Error())
-			return
-		}
-
+	switch {
+	case search == "":
+		tasks, err = db.GetTasks(limit)
 	default:
-		if query == "" {
-			tasks, err = db.GetTasks(limit)
-			if err != nil {
-				SendError(w, http.StatusInternalServerError, err.Error())
-				return
-			}
+		if date, perr := time.Parse("02.01.2006", search); perr == nil {
+			tasks, err = db.SearchTaskByDate(date.Format(DateFormat), limit)
 		} else {
-			tasks, err = db.SearchTaskByText(query, limit)
-			if err != nil {
-				SendError(w, http.StatusInternalServerError, err.Error())
-				return
-			}
+			tasks, err = db.SearchTaskByText(search, limit)
 		}
 	}
+
+	if err != nil {
+		SendError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
 	res := TaskList{Tasks: tasks}
 	WriteJson(w, http.StatusOK, res)
 }

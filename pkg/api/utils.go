@@ -35,14 +35,14 @@ func GetIdFromQuery(r *http.Request) (int, error) {
 	data := r.FormValue("id")
 	id, err := strconv.Atoi(data)
 	if err != nil {
-		err = TaskIdErr
+		err = ErrTaskID
 	}
 	return id, err
 }
 
 func HandleDbError(w http.ResponseWriter, err error) {
 	code := http.StatusInternalServerError
-	if errors.Is(err, db.TaskNotFoundErr) {
+	if errors.Is(err, db.ErrTaskNotFound) {
 		code = http.StatusNotFound
 	}
 	SendError(w, code, err.Error())
@@ -57,7 +57,7 @@ func getTaskFromResponse(r *http.Request) (db.Task, error) {
 	}
 
 	if task.Title == "" {
-		err = NoTitleError
+		err = ErrNoTitle
 	} else {
 		err = CheckDate(&task)
 	}
