@@ -1,12 +1,15 @@
 package api
 
 import (
+	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
+	"os"
 	"strconv"
 	"time"
 
+	"github.com/rifazlyev/go_final_project/pkg/auth"
 	"github.com/rifazlyev/go_final_project/pkg/db"
 )
 
@@ -169,4 +172,30 @@ func DeleteTaskHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	SendEmptyResponse(w)
+}
+
+func SignHandler(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Password string `json:"password"`
+	}
+
+	err := json.NewDecoder(r.Body).Decode(&req)
+	if err != nil {
+		SendError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	envPassword := os.Getenv("TODO_PASSWORD")
+
+	if req.Password != envPassword {
+		SendError(w, http.StatusBadRequest, "wrong password")
+		return
+	}
+
+	token, err := auth.GenerateToken([]byte(envPassword))
+	if err != nil {
+		SendError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	WriteJson(w, http.StatusOK, map[string]string{"token": token})
 }
