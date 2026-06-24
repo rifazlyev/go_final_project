@@ -1,0 +1,7 @@
+.git
+.idea
+scheduler.db
+*.md
+Dockerfile
+/tests
+.github
