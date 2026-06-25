@@ -87,7 +87,7 @@ docker build -t scheduler .
 
 ```bash
 docker run -d -p 7540:7540 \
-  -e TODO_PASSWORD=secret \
+  -e TODO_PASSWORD=practicum \
   -e TODO_DBFILE=/data/scheduler.db \
   -v ~/scheduler-data:/data \
   scheduler
