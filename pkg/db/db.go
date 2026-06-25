@@ -29,6 +29,7 @@ func Init(dbFile string) error {
 	if !exist {
 		_, err = DB.Exec(SCHEMA)
 		if err != nil {
+			_ = DB.Close()
 			return err
 		}
 	}
@@ -41,4 +42,8 @@ func isFileExist(dbFile string) bool {
 		return false
 	}
 	return true
+}
+
+func Close() error {
+	return DB.Close()
 }

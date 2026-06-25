@@ -6,12 +6,12 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-func NewRouter() *chi.Mux {
+func NewRouter(password string) *chi.Mux {
 	router := chi.NewRouter()
-	router.Post("/api/signin", SignHandler)
+	router.Post("/api/signin", SignHandler(password))
 	router.Get("/api/nextdate", NextDayHandler)
 	router.Group(func(r chi.Router) {
-		r.Use(AuthMiddleware)
+		r.Use(AuthMiddleware(password))
 		r.Get("/api/tasks", GetTasksHandler)
 		r.Get("/api/task", GetTaskHandler)
 		r.Post("/api/task", AddTaskHandler)

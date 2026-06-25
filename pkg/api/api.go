@@ -5,7 +5,6 @@ import (
 	"errors"
 	"log"
 	"net/http"
-	"os"
 	"strconv"
 	"time"
 
@@ -16,6 +15,7 @@ import (
 const (
 	ContentType     = "Content-Type"
 	ApplicationJson = "application/json; charset=UTF-8"
+	TaskLimit       = 50
 )
 
 var (
@@ -64,7 +64,7 @@ func AddTaskHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func GetTasksHandler(w http.ResponseWriter, r *http.Request) {
-	const limit = 50
+
 	search := r.FormValue("search")
 
 	var tasks []db.Task
@@ -72,12 +72,12 @@ func GetTasksHandler(w http.ResponseWriter, r *http.Request) {
 
 	switch {
 	case search == "":
-		tasks, err = db.GetTasks(limit)
+		tasks, err = db.GetTasks(TaskLimit)
 	default:
 		if date, perr := time.Parse("02.01.2006", search); perr == nil {
-			tasks, err = db.SearchTaskByDate(date.Format(DateFormat), limit)
+			tasks, err = db.SearchTaskByDate(date.Format(DateFormat), TaskLimit)
 		} else {
-			tasks, err = db.SearchTaskByText(search, limit)
+			tasks, err = db.SearchTaskByText(search, TaskLimit)
 		}
 	}
 
@@ -174,28 +174,32 @@ func DeleteTaskHandler(w http.ResponseWriter, r *http.Request) {
 	SendEmptyResponse(w)
 }
 
-func SignHandler(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		Password string `json:"password"`
+func SignHandler(password string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Password string `json:"password"`
+		}
+
+		err := json.NewDecoder(r.Body).Decode(&req)
+		if err != nil {
+			SendError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+
+		envPassword := password
+
+		if req.Password != envPassword {
+			SendError(w, http.StatusBadRequest, "wrong password")
+			return
+		}
+
+		token, err := auth.GenerateToken([]byte(envPassword))
+		if err != nil {
+			SendError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		WriteJson(w, http.StatusOK, map[string]string{"token": token})
+
 	}
 
-	err := json.NewDecoder(r.Body).Decode(&req)
-	if err != nil {
-		SendError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-
-	envPassword := os.Getenv("TODO_PASSWORD")
-
-	if req.Password != envPassword {
-		SendError(w, http.StatusBadRequest, "wrong password")
-		return
-	}
-
-	token, err := auth.GenerateToken([]byte(envPassword))
-	if err != nil {
-		SendError(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	WriteJson(w, http.StatusOK, map[string]string{"token": token})
 }

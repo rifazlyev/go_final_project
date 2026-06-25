@@ -5,6 +5,8 @@ import (
 	"errors"
 )
 
+const taskColumns = "id, date, title, comment, repeat"
+
 var ErrTaskNotFound = errors.New("task not found")
 
 type Task struct {
@@ -42,7 +44,7 @@ func queryTasks(query string, limit int, args ...any) ([]Task, error) {
 }
 
 func GetTasks(limit int) ([]Task, error) {
-	query := `SELECT * FROM scheduler ORDER BY date LIMIT :limit`
+	query := "SELECT " + taskColumns + " FROM scheduler ORDER BY date LIMIT :limit"
 	argLimit := sql.Named("limit", limit)
 	return queryTasks(query, limit, argLimit)
 }
@@ -51,13 +53,13 @@ func SearchTaskByText(text string, limit int) ([]Task, error) {
 	text = "%" + text + "%"
 	argText := sql.Named("text", text)
 	argLimit := sql.Named("limit", limit)
-	query := `SELECT * FROM scheduler WHERE title LIKE :text OR comment LIKE :text ORDER BY date LIMIT :limit`
+	query := "SELECT " + taskColumns + " FROM scheduler WHERE title LIKE :text OR comment LIKE :text ORDER BY date LIMIT :limit"
 	return queryTasks(query, limit, argText, argLimit)
 
 }
 
 func SearchTaskByDate(date string, limit int) ([]Task, error) {
-	query := `SELECT * FROM scheduler WHERE date = :date ORDER BY date LIMIT :limit`
+	query := "SELECT " + taskColumns + " FROM scheduler WHERE date = :date ORDER BY date LIMIT :limit"
 	argDate := sql.Named("date", date)
 	argLimit := sql.Named("limit", limit)
 	return queryTasks(query, limit, argDate, argLimit)
@@ -78,7 +80,7 @@ func getTasksFromDB(rows *sql.Rows, limit int) ([]Task, error) {
 
 func GetTask(id int) (Task, error) {
 	var task Task
-	query := `SELECT * FROM scheduler WHERE id = :id`
+	query := "SELECT " + taskColumns + " FROM scheduler WHERE id = :id"
 	res := DB.QueryRow(query, sql.Named("id", id))
 	err := res.Scan(&task.Id, &task.Date, &task.Title, &task.Comment, &task.Repeat)
 	if errors.Is(err, sql.ErrNoRows) {

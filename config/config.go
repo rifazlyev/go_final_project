@@ -7,8 +7,9 @@ import (
 )
 
 type Config struct {
-	Port   string
-	DBFile string
+	Port     string
+	DBFile   string
+	Password string
 }
 
 func Load() (Config, error) {
@@ -26,5 +27,7 @@ func Load() (Config, error) {
 		dbFilePath = "scheduler.db"
 	}
 
-	return Config{Port: port, DBFile: dbFilePath}, nil
+	password := os.Getenv("TODO_PASSWORD")
+
+	return Config{Port: port, DBFile: dbFilePath, Password: password}, nil
 }

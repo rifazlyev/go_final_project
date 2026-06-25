@@ -19,8 +19,9 @@ func main() {
 	if err = db.Init(cfg.DBFile); err != nil {
 		log.Fatal(err.Error())
 	}
+	defer db.Close()
 
-	if err = server.Run(cfg.Port, api.NewRouter()); err != nil {
-		log.Fatal(err)
+	if err = server.Run(cfg.Port, api.NewRouter(cfg.Password)); err != nil {
+		log.Println(err)
 	}
 }
